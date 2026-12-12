@@ -1,15 +1,26 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api/auth";
 
 function Signup() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
     confirmPassword: "",
+    college: "",
+    degree: "",
+    branch: "",
+    currentYear: "",
+    graduationYear: "",
+    cgpa: "",
   });
 
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -28,17 +39,28 @@ function Signup() {
     setMessage("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (
-      !formData.name.trim() ||
-      !formData.email.trim() ||
-      !formData.password ||
-      !formData.confirmPassword
-    ) {
-      setError("Please fill in all the fields.");
-      return;
+    if (loading) return;
+
+    const requiredFields = [
+      "name",
+      "email",
+      "password",
+      "confirmPassword",
+      "college",
+      "degree",
+      "branch",
+      "currentYear",
+      "graduationYear",
+    ];
+
+    for (const field of requiredFields) {
+      if (!String(formData[field]).trim()) {
+        setError("Please fill in all required fields.");
+        return;
+      }
     }
 
     if (formData.password.length < 8) {
@@ -56,9 +78,83 @@ function Signup() {
       return;
     }
 
-    setMessage(
-      "Form validation successful! Account creation will be enabled after backend integration."
-    );
+    const currentYear = Number(formData.currentYear);
+    const graduationYear = Number(formData.graduationYear);
+
+    if (!Number.isInteger(currentYear) || currentYear < 1 || currentYear > 4) {
+      setError("Please select a valid current academic year.");
+      return;
+    }
+
+    if (!Number.isInteger(graduationYear) || graduationYear < 2026) {
+      setError("Please enter a valid graduation year.");
+      return;
+    }
+
+    if (
+      formData.cgpa.trim() !== "" &&
+      (Number(formData.cgpa) < 0 || Number(formData.cgpa) > 10)
+    ) {
+      setError("CGPA must be between 0 and 10.");
+      return;
+    }
+
+    // Backend ko required fields aur optional CGPA bhejenge
+    const signupData = {
+      name: formData.name.trim(),
+      email: formData.email.trim().toLowerCase(),
+      password: formData.password,
+      college: formData.college.trim(),
+      degree: formData.degree.trim(),
+      branch: formData.branch.trim(),
+      currentYear,
+      graduationYear,
+    };
+
+    if (formData.cgpa.trim() !== "") {
+      signupData.cgpa = Number(formData.cgpa);
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+      setMessage("");
+
+      const response = await fetch(`${API_URL}/signup`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(signupData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Signup failed. Please try again.");
+      }
+
+      setMessage(result.message || "Account created successfully!");
+
+      // Successful signup ke baad Login page par redirect
+      setTimeout(() => {
+        navigate("/login");
+      }, 1500);
+
+    } catch (err) {
+      console.error("Signup Error:", err);
+
+      if (err instanceof TypeError) {
+        setError(
+          "Unable to connect to the server. Please check whether the backend is running."
+        );
+      } else {
+        setError(err.message || "Something went wrong. Please try again.");
+      }
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -72,12 +168,7 @@ function Signup() {
           display: flex;
           align-items: center;
           justify-content: center;
-          background: linear-gradient(
-            135deg,
-            #f7f8ff,
-            #f0f4ff,
-            #fafbff
-          );
+          background: linear-gradient(135deg, #f7f8ff, #f0f4ff, #fafbff);
         }
 
         .signup-container {
@@ -92,8 +183,6 @@ function Signup() {
           box-shadow: 0 25px 70px #202b5518;
         }
 
-        /* LEFT PANEL - DARK NAVY */
-
         .signup-left {
           position: relative;
           padding: 55px 45px;
@@ -102,12 +191,7 @@ function Signup() {
           justify-content: space-between;
           overflow: hidden;
           color: white;
-          background: linear-gradient(
-            145deg,
-            #171d3b,
-            #222b55,
-            #343d70
-          );
+          background: linear-gradient(145deg, #171d3b, #222b55, #343d70);
         }
 
         .signup-left::before {
@@ -140,6 +224,8 @@ function Signup() {
           gap: 10px;
           font-size: 23px;
           font-weight: 800;
+          color: white;
+          text-decoration: none;
         }
 
         .signup-brand-icon {
@@ -173,8 +259,6 @@ function Signup() {
           font-size: 15px;
           line-height: 1.9;
         }
-
-        /* ILLUSTRATIONS - UNCHANGED */
 
         .signup-illustration {
           position: relative;
@@ -233,8 +317,6 @@ function Signup() {
           font-size: 13px;
         }
 
-        /* RIGHT PANEL */
-
         .signup-right {
           padding: 50px 55px;
           display: flex;
@@ -266,8 +348,6 @@ function Signup() {
           color: #85859a;
           font-size: 14px;
         }
-
-        /* INPUTS */
 
         .signup-form {
           display: flex;
@@ -327,8 +407,6 @@ function Signup() {
           cursor: pointer;
         }
 
-        /* TERMS */
-
         .signup-terms {
           display: flex;
           align-items: flex-start;
@@ -351,8 +429,6 @@ function Signup() {
           color: #4f46e5;
         }
 
-        /* BUTTON */
-
         .signup-submit {
           width: 100%;
           height: 51px;
@@ -365,14 +441,18 @@ function Signup() {
           font-weight: 750;
           box-shadow: 0 8px 20px #394fba33;
           transition: .25s;
+          cursor: pointer;
         }
 
-        .signup-submit:hover {
+        .signup-submit:hover:not(:disabled) {
           transform: translateY(-3px);
           box-shadow: 0 12px 25px #394fba55;
         }
 
-        /* FEEDBACK */
+        .signup-submit:disabled {
+          opacity: .7;
+          cursor: not-allowed;
+        }
 
         .signup-error {
           padding: 11px 13px;
@@ -392,8 +472,6 @@ function Signup() {
           line-height: 1.6;
         }
 
-        /* LOGIN LINK */
-
         .signup-login {
           margin-top: 25px;
           text-align: center;
@@ -411,27 +489,16 @@ function Signup() {
         }
 
         @keyframes signupFloat {
-          0%, 100% {
-            transform: translateY(0);
-          }
-          50% {
-            transform: translateY(-12px);
-          }
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-12px); }
         }
 
         @keyframes studentBounce {
-          0%, 100% {
-            transform: translateY(0);
-          }
-          50% {
-            transform: translateY(-9px);
-          }
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-9px); }
         }
 
-        /* RESPONSIVE */
-
         @media (max-width: 850px) {
-
           .signup-container {
             max-width: 550px;
             grid-template-columns: 1fr;
@@ -463,11 +530,9 @@ function Signup() {
           .signup-right {
             padding: 40px 35px;
           }
-
         }
 
         @media (max-width: 500px) {
-
           .signup-page {
             padding: 20px 12px;
           }
@@ -496,7 +561,6 @@ function Signup() {
           .signup-heading h2 {
             font-size: 27px;
           }
-
         }
 
       `}</style>
@@ -513,7 +577,6 @@ function Signup() {
           </Link>
 
           <div className="signup-left-content">
-
             <h1>
               Your next big opportunity starts here.
             </h1>
@@ -523,21 +586,14 @@ function Signup() {
               that match your potential and take the next step
               towards your career goals.
             </p>
-
           </div>
 
           <div className="signup-illustration">
-
             <div className="illustration-circle"></div>
-
             <span className="illustration-student">🧑‍🎓</span>
-
             <span className="illustration-book">📚</span>
-
             <span className="illustration-cap">🎓</span>
-
             <span className="illustration-star">✦</span>
-
           </div>
 
           <p className="signup-left-footer">
@@ -551,7 +607,6 @@ function Signup() {
         <div className="signup-right">
 
           <div className="signup-heading">
-
             <span>JOIN CAMPUSCONNECT</span>
 
             <h2>Create Account</h2>
@@ -559,16 +614,14 @@ function Signup() {
             <p>
               Enter your details to get started.
             </p>
-
           </div>
 
           <form className="signup-form" onSubmit={handleSubmit}>
 
-            {/* NAME */}
+            {/* PERSONAL DETAILS */}
 
             <div className="signup-field">
-
-              <label htmlFor="name">Full Name</label>
+              <label htmlFor="name">Full Name *</label>
 
               <input
                 id="name"
@@ -579,14 +632,10 @@ function Signup() {
                 onChange={handleChange}
                 className="signup-input"
               />
-
             </div>
 
-            {/* EMAIL */}
-
             <div className="signup-field">
-
-              <label htmlFor="email">Email Address</label>
+              <label htmlFor="email">Email Address *</label>
 
               <input
                 id="email"
@@ -597,17 +646,14 @@ function Signup() {
                 onChange={handleChange}
                 className="signup-input"
               />
-
             </div>
 
             {/* PASSWORD */}
 
             <div className="signup-field">
-
-              <label htmlFor="password">Create Password</label>
+              <label htmlFor="password">Create Password *</label>
 
               <div className="signup-input-wrapper">
-
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
@@ -625,21 +671,15 @@ function Signup() {
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
-
               </div>
-
             </div>
 
-            {/* CONFIRM PASSWORD */}
-
             <div className="signup-field">
-
               <label htmlFor="confirmPassword">
-                Confirm Password
+                Confirm Password *
               </label>
 
               <div className="signup-input-wrapper">
-
                 <input
                   id="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
@@ -659,15 +699,112 @@ function Signup() {
                 >
                   {showConfirmPassword ? "Hide" : "Show"}
                 </button>
-
               </div>
+            </div>
 
+            {/* ACADEMIC DETAILS */}
+
+            <div className="signup-field">
+              <label htmlFor="college">College Name *</label>
+
+              <input
+                id="college"
+                type="text"
+                name="college"
+                placeholder="Enter your college name"
+                value={formData.college}
+                onChange={handleChange}
+                className="signup-input"
+              />
+            </div>
+
+            <div className="signup-field">
+              <label htmlFor="degree">Degree *</label>
+
+              <select
+                id="degree"
+                name="degree"
+                value={formData.degree}
+                onChange={handleChange}
+                className="signup-input"
+              >
+                <option value="">Select your degree</option>
+                <option value="B.Tech">B.Tech</option>
+                <option value="B.E.">B.E.</option>
+                <option value="BCA">BCA</option>
+                <option value="M.Tech">M.Tech</option>
+                <option value="MCA">MCA</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div className="signup-field">
+              <label htmlFor="branch">Branch *</label>
+
+              <input
+                id="branch"
+                type="text"
+                name="branch"
+                placeholder="e.g. Computer Science and Engineering"
+                value={formData.branch}
+                onChange={handleChange}
+                className="signup-input"
+              />
+            </div>
+
+            <div className="signup-field">
+              <label htmlFor="currentYear">Current Academic Year *</label>
+
+              <select
+                id="currentYear"
+                name="currentYear"
+                value={formData.currentYear}
+                onChange={handleChange}
+                className="signup-input"
+              >
+                <option value="">Select current year</option>
+                <option value="1">1st Year</option>
+                <option value="2">2nd Year</option>
+                <option value="3">3rd Year</option>
+                <option value="4">4th Year</option>
+              </select>
+            </div>
+
+            <div className="signup-field">
+              <label htmlFor="graduationYear">Graduation Year *</label>
+
+              <input
+                id="graduationYear"
+                type="number"
+                name="graduationYear"
+                placeholder="e.g. 2029"
+                min="2026"
+                value={formData.graduationYear}
+                onChange={handleChange}
+                className="signup-input"
+              />
+            </div>
+
+            <div className="signup-field">
+              <label htmlFor="cgpa">CGPA (Optional)</label>
+
+              <input
+                id="cgpa"
+                type="number"
+                name="cgpa"
+                placeholder="e.g. 8.5"
+                min="0"
+                max="10"
+                step="0.01"
+                value={formData.cgpa}
+                onChange={handleChange}
+                className="signup-input"
+              />
             </div>
 
             {/* TERMS */}
 
             <div className="signup-terms">
-
               <input
                 id="terms"
                 type="checkbox"
@@ -682,18 +819,15 @@ function Signup() {
                 I agree to the <strong>Terms and Conditions</strong>
                 {" "}and acknowledge the platform guidelines.
               </label>
-
             </div>
 
-            {/* ERROR MESSAGE */}
+            {/* FEEDBACK */}
 
             {error && (
               <div className="signup-error">
                 {error}
               </div>
             )}
-
-            {/* SUCCESS MESSAGE */}
 
             {message && (
               <div className="signup-success">
@@ -703,8 +837,12 @@ function Signup() {
 
             {/* SUBMIT */}
 
-            <button type="submit" className="signup-submit">
-              Create Account →
+            <button
+              type="submit"
+              className="signup-submit"
+              disabled={loading}
+            >
+              {loading ? "Creating Account..." : "Create Account →"}
             </button>
 
           </form>

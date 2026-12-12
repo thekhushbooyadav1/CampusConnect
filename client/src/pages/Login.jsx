@@ -1,9 +1,15 @@
+
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api/auth";
 
 function Login() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -20,7 +26,7 @@ function Login() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     setMessage("");
@@ -32,17 +38,64 @@ function Login() {
       return;
     }
 
-    setMessage(
-      "Form validation successful! Login will work after backend integration."
-    );
-    setMessageType("success");
+    try {
+      setLoading(true);
+
+      const response = await fetch(`${API_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: formData.email.trim(),
+          password: formData.password,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Login failed. Please try again.");
+      }
+
+      if (!result.data?.token || !result.data?.student) {
+        throw new Error("Invalid login response from server.");
+      }
+
+      // Store authentication data
+      const storage = rememberMe ? localStorage : sessionStorage;
+
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      sessionStorage.removeItem("token");
+      sessionStorage.removeItem("user");
+
+      storage.setItem("token", result.data.token);
+      storage.setItem("user", JSON.stringify(result.data.student));
+
+      setMessage(result.message || "Login successful!");
+      setMessageType("success");
+
+      setTimeout(() => {
+        navigate("/dashboard");
+      }, 800);
+
+    } catch (error) {
+      setMessage(
+        error.message === "Failed to fetch"
+          ? "Unable to connect to server. Please make sure the backend is running."
+          : error.message
+      );
+      setMessageType("error");
+
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="login-page">
       <div className="login-container">
-
-        {/* LEFT SIDEBAR */}
 
         <div className="login-left">
 
@@ -53,9 +106,7 @@ function Login() {
 
           <div className="login-left-content">
 
-            <span className="welcome-tag">
-              WELCOME BACK
-            </span>
+            <span className="welcome-tag">WELCOME BACK</span>
 
             <h1>
               Your next
@@ -102,8 +153,6 @@ function Login() {
 
         </div>
 
-        {/* RIGHT LOGIN FORM */}
-
         <div className="login-right">
 
           <div className="login-form-wrapper">
@@ -117,9 +166,7 @@ function Login() {
 
             <div className="form-heading">
 
-              <span className="form-tag">
-                WELCOME BACK
-              </span>
+              <span className="form-tag">WELCOME BACK</span>
 
               <h2>Login to Your Account</h2>
 
@@ -132,13 +179,9 @@ function Login() {
 
             <form onSubmit={handleSubmit}>
 
-              {/* EMAIL */}
-
               <div className="form-group">
 
-                <label htmlFor="email">
-                  Email Address
-                </label>
+                <label htmlFor="email">Email Address</label>
 
                 <input
                   type="email"
@@ -147,17 +190,14 @@ function Login() {
                   placeholder="Enter your email address"
                   value={formData.email}
                   onChange={handleChange}
+                  required
                 />
 
               </div>
 
-              {/* PASSWORD */}
-
               <div className="form-group">
 
-                <label htmlFor="password">
-                  Password
-                </label>
+                <label htmlFor="password">Password</label>
 
                 <div className="password-wrapper">
 
@@ -168,6 +208,7 @@ function Login() {
                     placeholder="Enter your password"
                     value={formData.password}
                     onChange={handleChange}
+                    required
                   />
 
                   <button
@@ -181,8 +222,6 @@ function Login() {
                 </div>
 
               </div>
-
-              {/* REMEMBER ME */}
 
               <div className="login-options">
 
@@ -213,8 +252,6 @@ function Login() {
 
               </div>
 
-              {/* MESSAGE */}
-
               {message && (
                 <div
                   className={`login-message ${
@@ -229,16 +266,16 @@ function Login() {
                 </div>
               )}
 
-              {/* LOGIN BUTTON */}
-
-              <button type="submit" className="login-submit">
-                Login to Account
-                <span>→</span>
+              <button
+                type="submit"
+                className="login-submit"
+                disabled={loading}
+              >
+                {loading ? "Logging in..." : "Login to Account"}
+                <span>{loading ? "..." : "→"}</span>
               </button>
 
             </form>
-
-            {/* SIGNUP LINK */}
 
             <div className="signup-link">
               Don't have an account?
@@ -282,8 +319,6 @@ function Login() {
           box-shadow: 0 20px 60px rgba(25, 35, 75, 0.12);
         }
 
-        /* LEFT SIDEBAR */
-
         .login-left {
           position: relative;
           overflow: hidden;
@@ -292,12 +327,7 @@ function Login() {
           flex-direction: column;
           justify-content: space-between;
           color: white;
-          background: linear-gradient(
-            145deg,
-            #171d3b,
-            #222b55,
-            #343d70
-          );
+          background: linear-gradient(145deg, #171d3b, #222b55, #343d70);
         }
 
         .login-brand {
@@ -456,8 +486,6 @@ function Login() {
           letter-spacing: 1px;
         }
 
-        /* RIGHT SECTION */
-
         .login-right {
           display: flex;
           align-items: center;
@@ -551,6 +579,7 @@ function Login() {
           color: #6366f1;
           font-size: 12px;
           font-weight: 700;
+          cursor: pointer;
         }
 
         .login-options {
@@ -583,6 +612,7 @@ function Login() {
           color: #4f46e5;
           font-size: 12px;
           font-weight: 700;
+          cursor: pointer;
         }
 
         .forgot-password:hover {
@@ -630,11 +660,17 @@ function Login() {
           font-weight: 700;
           box-shadow: 0 7px 18px rgba(79,70,229,0.22);
           transition: 0.25s ease;
+          cursor: pointer;
         }
 
-        .login-submit:hover {
+        .login-submit:hover:not(:disabled) {
           transform: translateY(-2px);
           box-shadow: 0 10px 22px rgba(79,70,229,0.3);
+        }
+
+        .login-submit:disabled {
+          opacity: 0.7;
+          cursor: not-allowed;
         }
 
         .login-submit span {
@@ -675,8 +711,6 @@ function Login() {
           color: #a0a8b8;
           font-size: 11px;
         }
-
-        /* RESPONSIVE */
 
         @media (max-width: 850px) {
           .login-container {

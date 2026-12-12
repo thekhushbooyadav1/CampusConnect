@@ -1,24 +1,124 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+const API_URL = "http://localhost:5000/api";
+
 function Dashboard() {
+  const [statsData, setStatsData] = useState({
+    opportunities: 0,
+    saved: 0,
+    applications: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState("");
+
+  // Fetch dashboard data
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      try {
+        setLoading(true);
+
+        const token =
+          localStorage.getItem("token") ||
+          sessionStorage.getItem("token");
+
+        // 1. Fetch opportunities
+        const opportunityResponse = await fetch(
+          `${API_URL}/opportunities`
+        );
+
+        const opportunityResult = await opportunityResponse.json();
+
+        if (!opportunityResponse.ok || !opportunityResult.success) {
+          throw new Error(
+            opportunityResult.message ||
+              "Unable to fetch opportunities."
+          );
+        }
+
+        const opportunities = Array.isArray(opportunityResult.data)
+          ? opportunityResult.data
+          : [];
+
+        // 2. Fetch saved opportunities
+        let savedOpportunities = [];
+
+        try {
+          const stored = JSON.parse(
+            localStorage.getItem("savedOpportunities") || "[]"
+          );
+
+          savedOpportunities = Array.isArray(stored) ? stored : [];
+        } catch {
+          savedOpportunities = [];
+        }
+
+        // 3. Fetch applications
+        let applications = [];
+
+        if (token) {
+          const applicationResponse = await fetch(
+            `${API_URL}/applications`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            }
+          );
+
+          const applicationResult = await applicationResponse.json();
+
+          if (
+            !applicationResponse.ok ||
+            !applicationResult.success
+          ) {
+            throw new Error(
+              applicationResult.message ||
+                "Unable to fetch applications."
+            );
+          }
+
+          applications = Array.isArray(applicationResult.data)
+            ? applicationResult.data
+            : [];
+        }
+
+        // Update dashboard counts
+        setStatsData({
+          opportunities: opportunities.length,
+          saved: savedOpportunities.length,
+          applications: applications.length,
+        });
+
+      } catch (error) {
+        setFeedback(error.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, []);
+
   const stats = [
     {
       title: "Available Opportunities",
-      value: "--",
+      value: statsData.opportunities,
       icon: "💼",
       description: "Explore internships & more",
       link: "/opportunities",
     },
     {
       title: "Saved Opportunities",
-      value: "--",
+      value: statsData.saved,
       icon: "🔖",
       description: "Your shortlisted opportunities",
       link: "/savedOpportunities",
     },
     {
       title: "Applications",
-      value: "--",
+      value: statsData.applications,
       icon: "📄",
       description: "Track your applications",
       link: "/applicationtracker",
@@ -114,6 +214,13 @@ function Dashboard() {
           </div>
         </section>
 
+        {/* Feedback */}
+        {feedback && (
+          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-medium text-red-700">
+            {feedback}
+          </div>
+        )}
+
         {/* Dashboard Heading */}
         <section className="mt-10">
 
@@ -144,7 +251,7 @@ function Dashboard() {
                     </p>
 
                     <h3 className="mt-3 text-4xl font-extrabold text-slate-900">
-                      {stat.value}
+                      {loading ? "..." : stat.value}
                     </h3>
                   </div>
 
@@ -164,7 +271,9 @@ function Dashboard() {
           </div>
 
           <p className="mt-4 text-xs text-slate-400">
-            Activity counts will appear here after backend integration.
+            {loading
+              ? "Fetching your activity..."
+              : "Your dashboard is showing the latest available data."}
           </p>
 
         </section>

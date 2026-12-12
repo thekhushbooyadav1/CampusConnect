@@ -1,13 +1,57 @@
-import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Check login status
+  const checkLoginStatus = () => {
+    const token =
+      localStorage.getItem("token") ||
+      sessionStorage.getItem("token");
+
+    setIsLoggedIn(!!token);
+  };
+
+  useEffect(() => {
+    checkLoginStatus();
+
+    // Listen for login/logout updates
+    window.addEventListener("storage", checkLoginStatus);
+    window.addEventListener("authChanged", checkLoginStatus);
+
+    return () => {
+      window.removeEventListener("storage", checkLoginStatus);
+      window.removeEventListener("authChanged", checkLoginStatus);
+    };
+  }, [location.pathname]);
 
   const navClass = ({ isActive }) =>
     `nav-link ${isActive ? "active" : ""}`;
 
   const closeMenu = () => setMenuOpen(false);
+
+  // Logout functionality
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("student");
+
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
+    sessionStorage.removeItem("student");
+
+    setIsLoggedIn(false);
+    closeMenu();
+
+    window.dispatchEvent(new Event("authChanged"));
+
+    navigate("/");
+  };
 
   return (
     <>
@@ -33,8 +77,6 @@ function Navbar() {
           justify-content: space-between;
           gap: 25px;
         }
-
-        /* LOGO */
 
         .navbar-logo {
           display: flex;
@@ -62,8 +104,6 @@ function Navbar() {
         .logo-highlight {
           color: #6652d6;
         }
-
-        /* NAV LINKS */
 
         .navbar-links {
           display: flex;
@@ -96,8 +136,6 @@ function Navbar() {
           border-radius: 5px;
           background: #6652d6;
         }
-
-        /* AUTH BUTTONS */
 
         .navbar-actions {
           display: flex;
@@ -134,7 +172,25 @@ function Navbar() {
           box-shadow: 0 9px 20px #6954e555;
         }
 
-        /* MOBILE BUTTON */
+        /* LOGOUT BUTTON */
+
+        .logout-btn {
+          padding: 11px 20px;
+          color: white;
+          font-size: 14px;
+          font-weight: 700;
+          border: none;
+          border-radius: 10px;
+          background: linear-gradient(110deg, #4169f5, #8950e8);
+          box-shadow: 0 6px 16px #6954e533;
+          cursor: pointer;
+          transition: .25s;
+        }
+
+        .logout-btn:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 9px 20px #6954e555;
+        }
 
         .menu-toggle {
           display: none;
@@ -147,8 +203,6 @@ function Navbar() {
           font-size: 23px;
           cursor: pointer;
         }
-
-        /* MOBILE MENU */
 
         .mobile-menu {
           display: none;
@@ -211,7 +265,8 @@ function Navbar() {
             margin-top: 12px;
           }
 
-          .mobile-actions a {
+          .mobile-actions a,
+          .mobile-actions button {
             flex: 1;
             text-align: center;
           }
@@ -299,13 +354,28 @@ function Navbar() {
 
           <div className="navbar-actions">
 
-            <Link to="/login" className="login-btn">
-              Login
-            </Link>
+            {isLoggedIn ? (
 
-            <Link to="/signup" className="signup-btn">
-              Signup →
-            </Link>
+              <button
+                className="logout-btn"
+                onClick={handleLogout}
+              >
+                Logout ↗
+              </button>
+
+            ) : (
+
+              <>
+                <Link to="/login" className="login-btn">
+                  Login
+                </Link>
+
+                <Link to="/signup" className="signup-btn">
+                  Signup →
+                </Link>
+              </>
+
+            )}
 
           </div>
 
@@ -328,72 +398,62 @@ function Navbar() {
 
           <div className="mobile-menu">
 
-            <NavLink
-              to="/"
-              end
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/" end className={navClass} onClick={closeMenu}>
               Home
             </NavLink>
 
-            <NavLink
-              to="/opportunities"
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/opportunities" className={navClass} onClick={closeMenu}>
               Opportunities
             </NavLink>
 
-            <NavLink
-              to="/dashboard"
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/dashboard" className={navClass} onClick={closeMenu}>
               Dashboard
             </NavLink>
 
-            <NavLink
-              to="/savedOpportunities"
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/savedOpportunities" className={navClass} onClick={closeMenu}>
               Saved Opportunities
             </NavLink>
 
-            <NavLink
-              to="/application-tracker"
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/application-tracker" className={navClass} onClick={closeMenu}>
               Applications
             </NavLink>
 
-            <NavLink
-              to="/profile"
-              className={navClass}
-              onClick={closeMenu}
-            >
+            <NavLink to="/profile" className={navClass} onClick={closeMenu}>
               Profile
             </NavLink>
 
             <div className="mobile-actions">
 
-              <Link
-                to="/login"
-                className="login-btn"
-                onClick={closeMenu}
-              >
-                Login
-              </Link>
+              {isLoggedIn ? (
 
-              <Link
-                to="/signup"
-                className="signup-btn"
-                onClick={closeMenu}
-              >
-                Get Started →
-              </Link>
+                <button
+                  className="logout-btn"
+                  onClick={handleLogout}
+                >
+                  Logout ↗
+                </button>
+
+              ) : (
+
+                <>
+                  <Link
+                    to="/login"
+                    className="login-btn"
+                    onClick={closeMenu}
+                  >
+                    Login
+                  </Link>
+
+                  <Link
+                    to="/signup"
+                    className="signup-btn"
+                    onClick={closeMenu}
+                  >
+                    Get Started →
+                  </Link>
+                </>
+
+              )}
 
             </div>
 

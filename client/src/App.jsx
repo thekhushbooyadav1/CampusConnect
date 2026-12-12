@@ -8,6 +8,8 @@ import Dashboard from "./pages/Dashboard";
 import Opportunities from "./pages/Opportunities";
 import SavedOpportunities from "./pages/SavedOpportunities";
 import ApplicationTracker from "./pages/ApplicationTracker";
+import Admin from "./pages/Admin.jsx";
+
 import NotFound from "./pages/NotFound";
 
 import MainLayout from "./layouts/MainLayout";
@@ -27,7 +29,7 @@ function App() {
 
           <Route path="/applicationtracker" element={<ApplicationTracker />} />
           <Route path="/application-tracker" element={<ApplicationTracker />} />
-
+           <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 

@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+
+const API_URL = "http://localhost:5000/api/auth";
 
 function Profile() {
   const [formData, setFormData] = useState({
@@ -16,6 +18,91 @@ function Profile() {
   });
 
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // Convert backend year number into readable year
+  const formatYear = (year) => {
+    const years = {
+      1: "1st Year",
+      2: "2nd Year",
+      3: "3rd Year",
+      4: "4th Year",
+    };
+
+    return years[year] || "1st Year";
+  };
+
+  // Convert readable year into backend number
+  const getYearNumber = (year) => {
+    const years = {
+      "1st Year": 1,
+      "2nd Year": 2,
+      "3rd Year": 3,
+      "4th Year": 4,
+    };
+
+    return years[year];
+  };
+
+  // Fetch student profile
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const token =
+          localStorage.getItem("token") ||
+          sessionStorage.getItem("token");
+
+        if (!token) {
+          setMessage("Please login to view your profile.");
+          setMessageType("error");
+          setLoading(false);
+          return;
+        }
+
+        const response = await fetch(`${API_URL}/profile`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Unable to fetch profile.");
+        }
+
+        const student = result.data;
+
+        setFormData({
+          name: student.name || "",
+          email: student.email || "",
+          college: student.college || "",
+          degree: student.degree || "B.Tech",
+          branch: student.branch || "",
+          currentYear: formatYear(student.currentYear),
+          graduationYear: student.graduationYear || "",
+          cgpa: student.cgpa ?? "",
+          skills: Array.isArray(student.skills)
+            ? student.skills.join(", ")
+            : "",
+          interests: Array.isArray(student.interests)
+            ? student.interests.join(", ")
+            : "",
+        });
+
+      } catch (error) {
+        setMessage(error.message);
+        setMessageType("error");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -28,11 +115,19 @@ function Profile() {
     setMessage("");
   };
 
-  const handleSubmit = (e) => {
+  // Update student profile
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.college.trim()) {
-      setMessage("Please fill in your name, email and college.");
+    if (
+      !formData.name.trim() ||
+      !formData.email.trim() ||
+      !formData.college.trim() ||
+      !formData.branch.trim() ||
+      !formData.graduationYear
+    ) {
+      setMessage("Please fill in all required fields.");
+      setMessageType("error");
       return;
     }
 
@@ -41,18 +136,116 @@ function Profile() {
       (Number(formData.cgpa) < 0 || Number(formData.cgpa) > 10)
     ) {
       setMessage("CGPA must be between 0 and 10.");
+      setMessageType("error");
       return;
     }
 
-    setMessage(
-      "Profile details saved successfully! Backend integration is pending."
-    );
+    const graduationYear = Number(formData.graduationYear);
+
+    if (
+      !Number.isInteger(graduationYear) ||
+      graduationYear < 2020 ||
+      graduationYear > 2040
+    ) {
+      setMessage("Please enter a valid graduation year.");
+      setMessageType("error");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setMessage("");
+
+      const token =
+        localStorage.getItem("token") ||
+        sessionStorage.getItem("token");
+
+      if (!token) {
+        throw new Error("Please login to update your profile.");
+      }
+
+      const updatedData = {
+        name: formData.name.trim(),
+        college: formData.college.trim(),
+        degree: formData.degree,
+        branch: formData.branch.trim(),
+        currentYear: getYearNumber(formData.currentYear),
+        graduationYear,
+        cgpa: formData.cgpa === "" ? null : Number(formData.cgpa),
+
+        skills: formData.skills
+          .split(",")
+          .map((skill) => skill.trim())
+          .filter(Boolean),
+
+        interests: formData.interests
+          .split(",")
+          .map((interest) => interest.trim())
+          .filter(Boolean),
+      };
+
+      const response = await fetch(`${API_URL}/profile`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(updatedData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to update profile.");
+      }
+
+      const student = result.data;
+
+      setFormData({
+        name: student.name || "",
+        email: student.email || "",
+        college: student.college || "",
+        degree: student.degree || "B.Tech",
+        branch: student.branch || "",
+        currentYear: formatYear(student.currentYear),
+        graduationYear: student.graduationYear || "",
+        cgpa: student.cgpa ?? "",
+        skills: Array.isArray(student.skills)
+          ? student.skills.join(", ")
+          : "",
+        interests: Array.isArray(student.interests)
+          ? student.interests.join(", ")
+          : "",
+      });
+
+      setMessage(result.message || "Profile updated successfully!");
+      setMessageType("success");
+
+    } catch (error) {
+      setMessage(error.message);
+      setMessageType("error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const inputClass =
     "w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100";
 
   const labelClass = "block text-sm font-semibold text-slate-700 mb-2";
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+          <p className="mt-4 text-slate-600 font-medium">
+            Loading your profile...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-12">
@@ -80,7 +273,7 @@ function Profile() {
           <div className="absolute -right-12 -top-20 w-64 h-64 rounded-full bg-indigo-400/10"></div>
           <div className="absolute right-40 -bottom-28 w-56 h-56 rounded-full bg-purple-400/10"></div>
 
-          <div className="relative flex flex-col sm:flex-row items-center sm:items-center gap-5">
+          <div className="relative flex flex-col sm:flex-row items-center gap-5">
 
             <div className="w-24 h-24 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-4xl text-white font-bold shadow-lg">
               {formData.name.trim()
@@ -138,15 +331,17 @@ function Profile() {
               </div>
 
               <div>
-                <label className={labelClass}>Email Address *</label>
+                <label className={labelClass}>Email Address</label>
                 <input
                   type="email"
                   name="email"
                   value={formData.email}
-                  onChange={handleChange}
-                  className={inputClass}
-                  placeholder="Enter your email"
+                  readOnly
+                  className={`${inputClass} cursor-not-allowed opacity-70`}
                 />
+                <p className="text-xs text-slate-400 mt-2">
+                  Email cannot be changed here.
+                </p>
               </div>
 
             </div>
@@ -197,7 +392,7 @@ function Profile() {
               </div>
 
               <div>
-                <label className={labelClass}>Branch</label>
+                <label className={labelClass}>Branch *</label>
                 <input
                   type="text"
                   name="branch"
@@ -224,7 +419,7 @@ function Profile() {
               </div>
 
               <div>
-                <label className={labelClass}>Graduation Year</label>
+                <label className={labelClass}>Graduation Year *</label>
                 <input
                   type="number"
                   name="graduationYear"
@@ -306,7 +501,7 @@ function Profile() {
           {message && (
             <div
               className={`mx-6 md:mx-9 mb-5 p-4 rounded-xl text-sm font-medium ${
-                message.startsWith("Profile")
+                messageType === "success"
                   ? "bg-green-50 text-green-700 border border-green-200"
                   : "bg-red-50 text-red-600 border border-red-200"
               }`}
@@ -327,9 +522,10 @@ function Profile() {
 
             <button
               type="submit"
-              className="px-8 py-3 rounded-xl bg-gradient-to-r from-[#394fba] to-[#647ce8] text-white font-bold shadow-lg shadow-indigo-200 hover:shadow-xl hover:-translate-y-0.5 transition"
+              disabled={saving}
+              className="px-8 py-3 rounded-xl bg-gradient-to-r from-[#394fba] to-[#647ce8] text-white font-bold shadow-lg shadow-indigo-200 hover:shadow-xl hover:-translate-y-0.5 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Save Profile
+              {saving ? "Saving..." : "Save Profile"}
             </button>
 
           </div>
