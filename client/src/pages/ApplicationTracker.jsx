@@ -8,7 +8,7 @@ function ApplicationTracker() {
     const [messageType, setMessageType] = useState("success");
     const [updatingId, setUpdatingId] = useState(null);
 
-    const API_URL = "http://localhost:5000/api";
+    const API_URL = "https://campusconnect-oo4i.onrender.com/api";
 
     const getToken = () => {
         return (

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = "https://campusconnect-oo4i.onrender.com/api/auth";
 
 function Profile() {
   const [formData, setFormData] = useState({
