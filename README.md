@@ -3,6 +3,10 @@
 
 CampusConnect is a MERN-stack platform designed to help college students discover internships, hackathons, competitions, and other career opportunities based on their academic profiles and skills.
 
+## 🌐 Live Demo
+
+[Visit CampusConnect](https://campus-connect-blond-nine.vercel.app)
+
 ## ✨ Features
 
 - Student Signup and Login
